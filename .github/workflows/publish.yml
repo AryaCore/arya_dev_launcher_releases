@@ -1,0 +1,55 @@
+name: Publish Windows release
+on:
+  push:
+    branches: ['publish/v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+concurrency:
+  group: launcher-releases
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'AryaCore/arya_dev_launcher_releases' && startsWith(github.ref, 'refs/heads/publish/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate distribution and publish the immutable version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME#publish/}"
+          [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          zip="Arya-Dev-Launcher-Portable-${tag#v}.zip"
+          base=$(git rev-parse HEAD^)
+          [[ "$base" == "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" ]]
+          [[ "$(git diff --name-only HEAD^ HEAD)" == "$(printf '%s\n%s' "$zip" "$zip.sha256")" ]]
+          test -f "$zip" && test -f "$zip.sha256"
+          [[ "$(sha256sum "$zip")" == "$(tr -d '\r' < "$zip.sha256")" ]]
+          unzip -tq "$zip"
+          latest=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // ""')
+          if [[ -n "$latest" && "$latest" != "$tag" ]]; then
+            [[ "$(printf '%s\n%s\n' "$latest" "$tag" | sort -V | tail -1)" == "$tag" ]]
+          fi
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$base" --draft --title "Arya Dev Launcher $tag" \
+              --notes "Windows x64 · Extrais le ZIP portable dans un dossier accessible en écriture. Conserve portable.flag et lis LIRE-MOI.txt. Les mises à jour sont disponibles dans Réglages."
+          fi
+          if [[ "$(gh release view "$tag" --json isDraft --jq .isDraft)" == true ]]; then
+            gh release upload "$tag" "$zip" "$zip.sha256" --clobber
+            gh release edit "$tag" --draft=false --latest
+          fi
+          digest=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq ".assets[] | select(.name == \"$zip\") | .digest")
+          [[ "$digest" == "sha256:$(sha256sum "$zip" | cut -d ' ' -f1)" ]]
+          # Only delete this transient upload ref, never a release tag or the default branch.
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$GITHUB_REF_NAME" --jq .object.sha)" == "$GITHUB_SHA" ]]; then
+            gh api --method DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/$GITHUB_REF_NAME"
+          fi
