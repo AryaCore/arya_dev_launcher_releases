@@ -40,8 +40,12 @@ jobs:
             [[ "$(printf '%s\n%s\n' "$latest" "$tag" | sort -V | tail -1)" == "$tag" ]]
           fi
           if ! gh release view "$tag" >/dev/null 2>&1; then
+            notes="Windows x64 · Extrais le ZIP portable dans un dossier accessible en écriture. Conserve portable.flag et lis LIRE-MOI.txt. Les mises à jour sont disponibles dans Réglages."
+            if [[ -f "notes/$tag.md" ]]; then
+              notes="$(cat "notes/$tag.md")"$'\n\n'"$notes"
+            fi
             gh release create "$tag" --target "$base" --draft --title "Arya Dev Launcher $tag" \
-              --notes "Windows x64 · Extrais le ZIP portable dans un dossier accessible en écriture. Conserve portable.flag et lis LIRE-MOI.txt. Les mises à jour sont disponibles dans Réglages."
+              --notes "$notes"
           fi
           if [[ "$(gh release view "$tag" --json isDraft --jq .isDraft)" == true ]]; then
             gh release upload "$tag" "$zip" "$zip.sha256" --clobber

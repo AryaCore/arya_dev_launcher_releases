@@ -17,3 +17,5 @@ Dans PowerShell, exécute `Get-FileHash -Algorithm SHA256` suivi du chemin du ZI
 ## Mises à jour
 
 Depuis la v1.8.0, ouvre **Réglages → Mises à jour**. Le launcher vérifie le ZIP avant d’installer son nouvel exécutable. Pour actualiser le pont RedM ou le modèle de skill, consulte le guide du nouveau ZIP. Les archives de code source générées par GitHub contiennent uniquement les fichiers du dépôt de distribution.
+
+**Si la v1.8.0 ou la v1.8.1 indique « Descripteur non valide » (erreur 6)**, prévois une interruption des services. Quitte complètement le launcher avec **Quitter le launcher**. Rouvre-le, laisse les services arrêtés et lance immédiatement **Réglages → Mises à jour → Vérifier les mises à jour → Mettre à jour**. Après cette mise à jour, redémarre les services souhaités. À partir de la v1.8.2, le launcher peut se relancer après avoir fermé les consoles.
